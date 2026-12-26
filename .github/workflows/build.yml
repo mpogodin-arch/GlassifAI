@@ -1,0 +1,54 @@
+name: GlassifAI
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: xcode-27
+    timeout-minutes: 120
+
+    steps:
+      - name: Download GlassifAI
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Check Xcode
+        run: |
+          xcodebuild -version
+          uname -m
+
+      - name: Setup Rust
+        run: |
+          rustup default stable
+          rustup target add aarch64-apple-ios
+          rustup target add aarch64-apple-ios-sim
+          rustup target add x86_64-apple-ios
+
+      - name: Build ChatGPT engine
+        run: |
+          export DEVELOPER_DIR=$(xcode-select -p)
+          bash scripts/build-native.sh
+
+      - name: Build GlassifAI
+        run: |
+          xcodebuild \
+            -project ios/GlassifAI.xcodeproj \
+            -scheme GlassifAI \
+            -destination 'generic/platform=iOS' \
+            -configuration Debug \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Save application
+        uses: actions/upload-artifact@v4
+        with:
+          name: GlassifAI-unsigned
+          path: build/Build/Products/Debug-iphoneos/*.app
+          if-no-files-found: error
+          retention-days: 7
